@@ -1,0 +1,145 @@
+// Role Hierarchy Example
+// Demonstrates complex role inheritance with multiple inheritance paths
+
+VERSION "1.0.0"
+
+// ========== Base Roles ==========
+
+ROLE guest {
+    DESCRIPTION "Unauthenticated visitor"
+    PERMISSIONS { read_public }
+}
+
+ROLE user {
+    DESCRIPTION "Authenticated user"
+    PERMISSIONS { read, write_own }
+}
+
+// ========== Technical Roles ==========
+
+ROLE developer EXTENDS user {
+    DESCRIPTION "Software developer"
+    PERMISSIONS { deploy_staging, view_logs }
+}
+
+ROLE qa_engineer EXTENDS user {
+    DESCRIPTION "Quality assurance engineer"
+    PERMISSIONS { run_tests, view_logs }
+}
+
+ROLE devops EXTENDS developer, qa_engineer {
+    DESCRIPTION "DevOps engineer with combined development and QA access"
+    PERMISSIONS { deploy_production, manage_infrastructure }
+}
+
+// ========== Content Roles ==========
+
+ROLE content_creator EXTENDS user {
+    DESCRIPTION "Creates content"
+    PERMISSIONS { create_posts, upload_media }
+}
+
+ROLE content_moderator EXTENDS content_creator {
+    DESCRIPTION "Moderates and edits content"
+    PERMISSIONS { edit_any_post, delete_inappropriate }
+}
+
+// ========== Administrative Roles ==========
+
+ROLE support EXTENDS user {
+    DESCRIPTION "Customer support representative"
+    PERMISSIONS { view_tickets, respond_tickets }
+}
+
+ROLE manager EXTENDS support, content_moderator {
+    DESCRIPTION "Team manager"
+    PERMISSIONS { view_reports, manage_team }
+}
+
+ROLE admin EXTENDS manager, devops {
+    DESCRIPTION "System administrator with full access"
+    PERMISSIONS { admin_panel, manage_users, configure_system }
+}
+
+// ========== API Endpoints ==========
+
+API /public {
+    DESCRIPTION "Public content"
+}
+
+API /posts {
+    REQUIRE AUTHENTICATION
+}
+
+API /admin {
+    REQUIRE AUTHENTICATION
+}
+
+API /deployment {
+    REQUIRE AUTHENTICATION
+}
+
+API /support {
+    REQUIRE AUTHENTICATION
+}
+
+// ========== Access Rules ==========
+
+// Public access
+ALLOW GET /public ROLE guest
+
+// User content
+ALLOW GET /posts ROLE user
+ALLOW POST /posts ROLE content_creator
+ALLOW PUT /posts/:id ROLE content_creator IF request.user.id == post.authorId
+ALLOW DELETE /posts/:id ROLE content_moderator
+
+// Development operations
+ALLOW POST /deployment/staging ROLE developer
+ALLOW POST /deployment/production ROLE devops
+ALLOW GET /logs ROLE developer, qa_engineer
+
+// Support operations
+ALLOW GET /support/tickets ROLE support
+ALLOW POST /support/tickets/:id/responses ROLE support
+
+// Management operations
+ALLOW GET /reports ROLE manager
+ALLOW GET /team ROLE manager
+ALLOW PUT /team/:id ROLE manager
+
+// Admin operations
+ALLOW * /admin ROLE admin
+ALLOW * /admin/* ROLE admin
+
+// ========== Test Role Inheritance ==========
+
+TEST "Role inheritance" {
+    // Guest can only access public
+    REQUEST GET /public AS guest EXPECT ALLOW
+    REQUEST GET /posts AS guest EXPECT DENY
+
+    // User can read posts
+    REQUEST GET /posts AS user EXPECT ALLOW
+    REQUEST POST /posts AS user EXPECT DENY
+
+    // Developer inherits from user + has deploy access
+    REQUEST GET /posts AS developer EXPECT ALLOW
+    REQUEST POST /deployment/staging AS developer EXPECT ALLOW
+    REQUEST POST /deployment/production AS developer EXPECT DENY
+
+    // DevOps inherits from developer and qa_engineer
+    REQUEST GET /logs AS devops EXPECT ALLOW
+    REQUEST POST /deployment/production AS devops EXPECT ALLOW
+
+    // Manager inherits from support and content_moderator
+    REQUEST GET /support/tickets AS manager EXPECT ALLOW
+    REQUEST DELETE /posts/123 AS manager EXPECT ALLOW
+    REQUEST GET /reports AS manager EXPECT ALLOW
+
+    // Admin inherits everything
+    REQUEST POST /deployment/production AS admin EXPECT ALLOW
+    REQUEST DELETE /posts/123 AS admin EXPECT ALLOW
+    REQUEST GET /reports AS admin EXPECT ALLOW
+    REQUEST POST /admin/settings AS admin EXPECT ALLOW
+}

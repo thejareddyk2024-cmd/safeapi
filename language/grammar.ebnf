@@ -1,0 +1,224 @@
+(* SafeAPI Formal Grammar (EBNF) *)
+(* Version 1.0.0 *)
+
+(* ========== Top-Level Structure ========== *)
+
+policy-file = { statement } ;
+
+statement = policy-declaration
+          | import-statement
+          | role-declaration
+          | resource-declaration
+          | endpoint-declaration
+          | rule-statement
+          | test-declaration
+          | version-statement
+          ;
+
+(* ========== Version and Imports ========== *)
+
+version-statement = "VERSION", string-literal ;
+
+import-statement = "IMPORT", string-literal ;
+
+(* ========== Role Declarations ========== *)
+
+role-declaration = "ROLE", identifier, [ role-inheritance ], [ "{", { role-property }, "}" ] ;
+
+role-inheritance = "EXTENDS", identifier, { ",", identifier } ;
+
+role-property = "DESCRIPTION", string-literal
+              | "PERMISSIONS", "{", permission-list, "}"
+              ;
+
+permission-list = identifier, { ",", identifier } ;
+
+(* ========== Resource Declarations ========== *)
+
+resource-declaration = "RESOURCE", identifier, "{", { resource-field }, "}" ;
+
+resource-field = field-name, ":", field-type, [ field-constraints ] ;
+
+field-name = identifier ;
+
+field-type = "string" | "number" | "boolean" | "date" | "array" | "object" ;
+
+field-constraints = "{", constraint, { ",", constraint }, "}" ;
+
+constraint = "required"
+           | "owner" ":" identifier
+           | "visibility" ":" visibility-level
+           ;
+
+visibility-level = "public" | "private" | "protected" ;
+
+(* ========== Endpoint Declarations ========== *)
+
+endpoint-declaration = "API", route-pattern, [ "{", { endpoint-property }, "}" ] ;
+
+route-pattern = path-literal ;
+
+path-literal = "/", path-segment, { "/", path-segment } ;
+
+path-segment = identifier
+             | ":" identifier  (* path parameter *)
+             | "*"             (* wildcard *)
+             ;
+
+endpoint-property = authentication-requirement
+                  | rate-limit-spec
+                  | description-property
+                  ;
+
+authentication-requirement = "REQUIRE", "AUTHENTICATION" ;
+
+rate-limit-spec = "RATE_LIMIT", number-literal, "PER", time-unit ;
+
+time-unit = "SECOND" | "MINUTE" | "HOUR" | "DAY" ;
+
+description-property = "DESCRIPTION", string-literal ;
+
+(* ========== Policy Rules ========== *)
+
+rule-statement = rule-action, http-method, route-pattern, rule-target, [ rule-condition ] ;
+
+rule-action = "ALLOW" | "DENY" ;
+
+http-method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "*" ;
+
+rule-target = role-constraint
+            | field-constraint
+            ;
+
+role-constraint = "ROLE", role-list ;
+
+role-list = identifier, { ",", identifier } ;
+
+field-constraint = "FIELD", field-list ;
+
+field-list = field-access, { ",", field-access } ;
+
+field-access = identifier, [ ".", identifier ] ;
+
+rule-condition = "IF", condition-expression ;
+
+(* ========== Conditions and Expressions ========== *)
+
+condition-expression = or-expression ;
+
+or-expression = and-expression, { "OR", and-expression } ;
+
+and-expression = comparison-expression, { "AND", comparison-expression } ;
+
+comparison-expression = primary-expression, [ comparison-operator, primary-expression ] ;
+
+comparison-operator = "==" | "!=" | "<" | ">" | "<=" | ">=" ;
+
+primary-expression = "(" condition-expression ")"
+                   | negation-expression
+                   | attribute-access
+                   | literal
+                   | function-call
+                   ;
+
+negation-expression = "NOT", primary-expression ;
+
+attribute-access = identifier, { ".", identifier } ;
+
+function-call = identifier, "(", [ argument-list ], ")" ;
+
+argument-list = condition-expression, { ",", condition-expression } ;
+
+literal = string-literal
+        | number-literal
+        | boolean-literal
+        | "NULL"
+        ;
+
+(* ========== Resource Ownership ========== *)
+
+ownership-rule = "OWNER", identifier, "CAN", action-list, "ON", identifier ;
+
+action-list = identifier, { ",", identifier } ;
+
+(* ========== Field-Level Permissions ========== *)
+
+field-permission = rule-action, "FIELD", field-list, "ON", route-pattern, "FOR", "ROLE", role-list ;
+
+(* ========== Cross-Endpoint Invariants ========== *)
+
+invariant-declaration = "INVARIANT", identifier, "{", invariant-expression, "}" ;
+
+invariant-expression = condition-expression ;
+
+(* ========== Test Declarations ========== *)
+
+test-declaration = "TEST", string-literal, "{", { test-case }, "}" ;
+
+test-case = test-request, "EXPECT", test-expectation ;
+
+test-request = "REQUEST", http-method, route-pattern, [ "AS", identifier ], [ "WITH", test-data ] ;
+
+test-data = "{", { test-field }, "}" ;
+
+test-field = identifier, ":", literal ;
+
+test-expectation = "ALLOW" | "DENY" | "STATUS", number-literal ;
+
+(* ========== Policy Declarations ========== *)
+
+policy-declaration = "POLICY", identifier, [ "{", policy-metadata, "}" ] ;
+
+policy-metadata = metadata-entry, { ",", metadata-entry } ;
+
+metadata-entry = identifier, ":", literal ;
+
+(* ========== Literals and Identifiers ========== *)
+
+identifier = letter, { letter | digit | "_" } ;
+
+string-literal = '"', { string-character }, '"' ;
+
+string-character = ? any character except '"' or newline ? | escape-sequence ;
+
+escape-sequence = "\", ( '"' | "\" | "n" | "r" | "t" ) ;
+
+number-literal = [ "-" ], digit, { digit }, [ ".", digit, { digit } ] ;
+
+boolean-literal = "true" | "false" ;
+
+letter = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j"
+       | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t"
+       | "u" | "v" | "w" | "x" | "y" | "z"
+       | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J"
+       | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T"
+       | "U" | "V" | "W" | "X" | "Y" | "Z" ;
+
+digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+
+(* ========== Comments and Whitespace ========== *)
+
+comment = line-comment | block-comment ;
+
+line-comment = "//", { ? any character except newline ? }, newline ;
+
+block-comment = "/*", { ? any character ? }, "*/" ;
+
+whitespace = " " | "\t" | "\n" | "\r" ;
+
+newline = "\n" | "\r\n" ;
+
+(* ========== Operator Precedence (from highest to lowest) ========== *)
+(* 1. Function calls, attribute access, parentheses *)
+(* 2. NOT (negation) *)
+(* 3. Comparison operators (==, !=, <, >, <=, >=) *)
+(* 4. AND *)
+(* 5. OR *)
+
+(* ========== Notes ========== *)
+(* - Keywords are case-sensitive *)
+(* - Identifiers are case-sensitive *)
+(* - Route patterns support path parameters (:id) and wildcards (*) *)
+(* - Default policy is deny-all (fail-closed) *)
+(* - DENY rules override ALLOW rules *)
+(* - Multiple rules for same endpoint/role combine with OR semantics *)

@@ -1,0 +1,149 @@
+// Deliberately Vulnerable API Policy
+// This policy demonstrates common security mistakes and vulnerabilities
+// DO NOT USE IN PRODUCTION - FOR EDUCATIONAL PURPOSES ONLY
+
+VERSION "1.0.0"
+
+// ========== Roles ==========
+
+ROLE guest
+ROLE user
+ROLE admin
+
+// ========== Vulnerable Endpoints ==========
+
+// VULNERABILITY 1: No authentication required on sensitive endpoint
+API /users {
+    DESCRIPTION "User management endpoint - NO AUTHENTICATION REQUIRED!"
+}
+
+// VULNERABILITY 2: No rate limiting on authentication
+API /login {
+    DESCRIPTION "Login endpoint without rate limiting - brute force vulnerable"
+}
+
+// VULNERABILITY 3: Overly permissive wildcards
+API /api/* {
+    DESCRIPTION "Wildcard route with weak controls"
+}
+
+// ========== Insecure Access Rules ==========
+
+// VULNERABILITY 4: Guest access to sensitive data
+ALLOW GET /users ROLE guest
+// Problem: Unauthenticated users can list all users
+
+// VULNERABILITY 5: Missing owner check on updates
+ALLOW PUT /users/:id ROLE user
+// Problem: Any user can update any other user's data
+
+// VULNERABILITY 6: Weak deletion control
+ALLOW DELETE /posts/:id ROLE user IF request.user.role == "user"
+// Problem: Condition is always true for users - no ownership check
+
+// VULNERABILITY 7: Admin rights to regular users
+ALLOW * /admin ROLE user, admin
+// Problem: Regular users have admin access
+
+// VULNERABILITY 8: ALLOW without proper conditions
+ALLOW GET /api/secrets ROLE user
+// Problem: All users can access secrets without restrictions
+
+// VULNERABILITY 9: Incorrect condition logic
+ALLOW DELETE /documents/:id ROLE user IF request.user.id != document.ownerId
+// Problem: Users can delete OTHER people's documents (logic inverted)
+
+// VULNERABILITY 10: Missing DENY for sensitive operations
+ALLOW POST /payments ROLE user
+// Problem: No additional checks for financial operations
+
+// ========== Field-Level Vulnerabilities ==========
+
+RESOURCE User {
+    id: string
+    username: string
+    email: string
+    password_hash: string
+    ssn: string
+    credit_card: string
+}
+
+// VULNERABILITY 11: Exposing sensitive fields
+ALLOW FIELD id, username, email, password_hash, ssn, credit_card ON /users/:id FOR ROLE user
+// Problem: Password hashes and PII exposed to regular users
+
+// VULNERABILITY 12: No field restrictions
+ALLOW FIELD id, username, email, password_hash ON /users FOR ROLE guest
+// Problem: Unauthenticated users can see password hashes
+
+// ========== Missing Security Controls ==========
+
+// VULNERABILITY 13: No invariants to enforce global security
+// Missing: REQUIRE AUTHENTICATION on sensitive routes
+// Missing: Rate limiting on brute-force targets
+// Missing: Input validation requirements
+
+// VULNERABILITY 14: Permissive wildcard with no explicit denials
+ALLOW * /api/* ROLE user
+// Problem: All HTTP methods allowed on all API endpoints
+
+// ========== Tests Revealing Vulnerabilities ==========
+
+TEST "Vulnerability demonstrations" {
+    // Test 1: Guest accessing user data
+    REQUEST GET /users AS guest EXPECT ALLOW  // SHOULD BE DENY
+
+    // Test 2: User modifying others' data
+    REQUEST PUT /users/999 AS user EXPECT ALLOW  // SHOULD BE DENY
+
+    // Test 3: Regular user accessing admin
+    REQUEST GET /admin AS user EXPECT ALLOW  // SHOULD BE DENY
+
+    // Test 4: Unauthenticated access to secrets
+    REQUEST GET /api/secrets AS user EXPECT ALLOW  // Should require admin
+}
+
+// ========== CORRECT VERSION FOR COMPARISON ==========
+
+/*
+SECURE VERSION:
+
+VERSION "1.0.0"
+
+ROLE guest
+ROLE user
+ROLE admin
+
+// Secure endpoints
+API /users {
+    REQUIRE AUTHENTICATION
+}
+
+API /login {
+    RATE_LIMIT 5 PER MINUTE  // Prevent brute force
+}
+
+API /admin {
+    REQUIRE AUTHENTICATION
+}
+
+// Secure rules
+ALLOW GET /users ROLE admin  // Only admins list users
+ALLOW GET /users/:id ROLE user IF request.user.id == params.id  // Own data only
+ALLOW PUT /users/:id ROLE user IF request.user.id == params.id  // Own data only
+ALLOW DELETE /posts/:id ROLE user IF request.user.id == post.authorId  // Owner check
+ALLOW * /admin ROLE admin  // Admin only
+
+// Secure field access
+DENY FIELD password_hash, ssn, credit_card ON /users/:id FOR ROLE user, guest
+ALLOW FIELD id, username, email ON /users/:id FOR ROLE user
+
+// Security invariants
+INVARIANT require_auth_for_sensitive {
+    NOT (request.path.startsWith("/api/") AND request.authenticated == false)
+}
+
+INVARIANT no_guest_writes {
+    NOT (request.user.role == "guest" AND request.method != "GET")
+}
+*/

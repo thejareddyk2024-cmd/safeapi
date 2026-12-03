@@ -1,0 +1,47 @@
+{
+  "name": "safeapi-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "install:backend": "cd runtime/backend && npm install",
+    "install:frontend": "cd runtime/frontend && npm install",
+    "install:all": "npm ci",
+    "build:compiler": "node scripts/compiler.cjs build",
+    "build:backend": "cd runtime/backend && npm run build",
+    "build:frontend": "cd runtime/frontend && npm run build",
+    "build:all": "npm run build:compiler && npm run build:backend && npm run build:frontend",
+    "dev:backend": "cd runtime/backend && npm run dev",
+    "dev:frontend": "cd runtime/frontend && npm run dev",
+    "start:backend": "cd runtime/backend && npm start",
+    "start:frontend": "cd runtime/frontend && npm run preview",
+    "test:compiler": "node scripts/compiler.cjs test",
+    "test:milestone6": "node --test tests/milestone6-gate.cjs",
+    "test:backend": "cd runtime/backend && npm test",
+    "test:frontend": "cd runtime/frontend && npm test",
+    "test:all": "npm run test:compiler && npm run test:milestone6 && npm run test:backend && npm run build:frontend && npm run test:frontend",
+    "db:init": "npm run build:backend && node runtime/backend/dist/seed.js",
+    "test:e2e": "npm run test:backend && npm run build:frontend && npm run test:frontend",
+    "verify:milestone7": "node scripts/verify-m7.cjs",
+    "test:qa": "node --test tests/milestone8-qa.cjs",
+    "benchmark": "node scripts/benchmark.cjs",
+    "demo": "node scripts/demo.cjs",
+    "check:docs": "node scripts/check-docs.cjs",
+    "verify:milestone8": "node scripts/verify-m8.cjs",
+    "verify:milestone8:clean": "node scripts/verify-clean.cjs"
+  },
+  "workspaces": [
+    "runtime/backend",
+    "runtime/frontend"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "allowScripts": {
+    "esbuild": true
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.4"
+  }
+}

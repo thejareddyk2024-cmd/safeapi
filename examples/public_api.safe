@@ -1,0 +1,10 @@
+API /blog/posts
+ALLOW GET ROLE guest, user, admin
+ALLOW POST ROLE user, admin
+ALLOW PUT ROLE admin
+ALLOW DELETE ROLE admin
+
+API /blog/comments
+ALLOW GET ROLE guest, user, admin
+ALLOW POST ROLE user, admin
+ALLOW DELETE ROLE admin, moderator

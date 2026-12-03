@@ -1,0 +1,108 @@
+// Document Management API Policy
+// Demonstrates resource definitions, ownership, field-level permissions,
+// and role hierarchy
+
+VERSION "1.0.0"
+
+// ========== Role Hierarchy ==========
+
+ROLE guest
+ROLE viewer EXTENDS guest
+ROLE editor EXTENDS viewer
+ROLE admin EXTENDS editor
+
+// ========== Resource Definition ==========
+
+RESOURCE Document {
+    id: string { required }
+    title: string { required }
+    content: string { required }
+    ownerId: string { required, owner: user }
+    visibility: string { required }
+    createdAt: date
+    updatedAt: date
+    tags: array
+    metadata: object
+}
+
+// ========== API Endpoints ==========
+
+API /health {
+    DESCRIPTION "Health check endpoint"
+}
+
+API /documents {
+    REQUIRE AUTHENTICATION
+    RATE_LIMIT 100 PER MINUTE
+    DESCRIPTION "Document listing endpoint"
+}
+
+API /documents/:id {
+    REQUIRE AUTHENTICATION
+    RATE_LIMIT 200 PER MINUTE
+    DESCRIPTION "Individual document operations"
+}
+
+// ========== Access Rules ==========
+
+// Public health check
+ALLOW GET /health ROLE guest
+
+// Document listing (authenticated users only)
+ALLOW GET /documents ROLE viewer
+
+// View individual documents
+ALLOW GET /documents/:id ROLE viewer IF document.visibility == "public"
+ALLOW GET /documents/:id ROLE viewer IF document.ownerId == request.user.id
+
+// Create documents
+ALLOW POST /documents ROLE editor
+
+// Edit documents (owners only)
+ALLOW PUT /documents/:id ROLE editor IF document.ownerId == request.user.id
+ALLOW PATCH /documents/:id ROLE editor IF document.ownerId == request.user.id
+
+// Delete documents (owners only)
+ALLOW DELETE /documents/:id ROLE editor IF document.ownerId == request.user.id
+
+// Admin has full access
+ALLOW * /documents ROLE admin
+ALLOW * /documents/:id ROLE admin
+
+// ========== Field-Level Permissions ==========
+
+// Guests see minimal info
+ALLOW FIELD id, title ON /documents/:id FOR ROLE guest
+
+// Viewers see public info
+ALLOW FIELD id, title, tags, createdAt ON /documents/:id FOR ROLE viewer
+
+// Editors see content
+ALLOW FIELD id, title, content, tags, createdAt, updatedAt ON /documents/:id FOR ROLE editor
+
+// Admins see everything
+ALLOW FIELD id, title, content, ownerId, visibility, tags, createdAt, updatedAt, metadata ON /documents/:id FOR ROLE admin
+
+// Protect sensitive fields
+DENY FIELD ownerId, metadata ON /documents/:id FOR ROLE viewer, editor
+
+// ========== Owner-Based Rules ==========
+
+OWNER user CAN read, write, delete ON Document
+
+// ========== Security Invariants ==========
+
+INVARIANT authenticated_document_access {
+    NOT (request.path.startsWith("/documents") AND request.authenticated == false)
+}
+
+// ========== Tests ==========
+
+TEST "Document access control" {
+    REQUEST GET /health AS guest EXPECT ALLOW
+    REQUEST GET /documents AS viewer EXPECT ALLOW
+    REQUEST GET /documents AS guest EXPECT DENY
+    REQUEST POST /documents AS editor EXPECT ALLOW
+    REQUEST POST /documents AS viewer EXPECT DENY
+    REQUEST DELETE /documents/123 AS admin EXPECT ALLOW
+}

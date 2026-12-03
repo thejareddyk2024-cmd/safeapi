@@ -1,0 +1,11 @@
+API /admin/dashboard
+REQUIRE AUTHENTICATION
+ALLOW GET ROLE admin
+ALLOW POST ROLE admin
+DENY POST ROLE moderator
+
+API /admin/settings
+REQUIRE AUTHENTICATION
+ALLOW GET ROLE admin, superadmin
+ALLOW PUT ROLE superadmin
+DENY DELETE ROLE admin

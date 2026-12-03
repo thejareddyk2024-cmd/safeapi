@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS runtime_migrations (version INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS demo_roles (name TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS demo_users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, role TEXT NOT NULL REFERENCES demo_roles(name), password_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, ownerId TEXT NOT NULL REFERENCES demo_users(id), title TEXT NOT NULL, content TEXT NOT NULL, secret TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES demo_users(id), expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS policy_builds (id TEXT PRIMARY KEY, created TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL, diagnostics TEXT NOT NULL, directory TEXT NOT NULL, digests TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS findings (build_id TEXT NOT NULL REFERENCES policy_builds(id), finding TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rule_templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, config TEXT NOT NULL, updated TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS policy_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1), active TEXT NOT NULL, previous TEXT);
+CREATE TABLE IF NOT EXISTS audit_events (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT NOT NULL, action TEXT NOT NULL, principal TEXT, build_id TEXT, details TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS traces (request_id TEXT PRIMARY KEY, created TEXT NOT NULL, method TEXT NOT NULL, endpoint TEXT NOT NULL, principal TEXT, allowed INTEGER NOT NULL, status INTEGER NOT NULL, reason TEXT NOT NULL, policy_version TEXT, rule_id INTEGER, source TEXT);
+INSERT OR IGNORE INTO runtime_migrations VALUES (2);

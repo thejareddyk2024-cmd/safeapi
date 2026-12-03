@@ -1,0 +1,40 @@
+VERSION "7.0"
+ROLE guest
+ROLE user
+ROLE manager EXTENDS user
+ROLE admin EXTENDS manager
+RESOURCE Document {
+    id: string { required }
+    ownerId: string { required, owner: user }
+    title: string { required }
+    content: string
+    secret: string { visibility: private }
+}
+API /api/profile { REQUIRE AUTHENTICATION }
+API /api/documents { REQUIRE AUTHENTICATION }
+API /api/documents/:id { REQUIRE AUTHENTICATION RATE_LIMIT 60 PER MINUTE }
+API /api/documents/:id/export { REQUIRE AUTHENTICATION }
+API /api/admin/* { REQUIRE AUTHENTICATION }
+API /api/trace/:id { REQUIRE AUTHENTICATION }
+ALLOW GET /api/profile ROLE user
+ALLOW GET /api/documents ROLE user
+ALLOW GET /api/documents/:id ROLE user IF resource.ownerId == request.user.id
+ALLOW PATCH /api/documents/:id ROLE user IF resource.ownerId == request.user.id
+ALLOW GET /api/documents/:id/export ROLE user IF resource.ownerId == request.user.id
+ALLOW GET /api/documents/:id ROLE admin
+ALLOW PATCH /api/documents/:id ROLE admin
+ALLOW DELETE /api/documents/:id ROLE admin
+ALLOW GET /api/documents/:id/export ROLE admin
+ALLOW * /api/admin/* ROLE admin
+ALLOW GET /api/trace/:id ROLE user
+DENY DELETE /api/documents/:id ROLE guest
+// Intentional exact duplicates for demonstrating the compiler's dedup optimization pass.
+ALLOW GET /api/profile ROLE user
+ALLOW GET /api/documents ROLE user
+ALLOW GET /api/trace/:id ROLE user
+DENY DELETE /api/documents/:id ROLE guest
+ALLOW FIELD id, title, content ON /api/documents/:id FOR ROLE user
+ALLOW FIELD id, title, content ON /api/documents/:id/export FOR ROLE user
+ALLOW FIELD id, title, content, secret ON /api/documents/:id FOR ROLE admin
+ALLOW FIELD id, title, content, secret ON /api/documents/:id/export FOR ROLE admin
+DENY FIELD ownerId ON /api/documents/:id FOR ROLE user

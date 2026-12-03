@@ -1,0 +1,184 @@
+// Public Endpoint Policy
+// Demonstrates public APIs with no authentication requirements,
+// mixed public/private endpoints, and rate limiting
+
+VERSION "1.0.0"
+
+// ========== Roles ==========
+
+ROLE guest {
+    DESCRIPTION "Unauthenticated public visitor"
+}
+
+ROLE user {
+    DESCRIPTION "Authenticated user"
+}
+
+ROLE admin {
+    DESCRIPTION "Administrator"
+}
+
+// ========== Public Endpoints ==========
+
+API /health {
+    RATE_LIMIT 1000 PER MINUTE
+    DESCRIPTION "Health check endpoint"
+}
+
+API /version {
+    RATE_LIMIT 100 PER MINUTE
+    DESCRIPTION "API version information"
+}
+
+API /public/blog {
+    RATE_LIMIT 100 PER MINUTE
+    DESCRIPTION "Public blog posts"
+}
+
+API /public/blog/:slug {
+    RATE_LIMIT 200 PER MINUTE
+    DESCRIPTION "Individual blog post"
+}
+
+API /public/documentation {
+    RATE_LIMIT 50 PER MINUTE
+    DESCRIPTION "API documentation"
+}
+
+API /public/search {
+    RATE_LIMIT 20 PER MINUTE
+    DESCRIPTION "Public search endpoint"
+}
+
+// ========== Private Endpoints ==========
+
+API /api/profile {
+    REQUIRE AUTHENTICATION
+    RATE_LIMIT 100 PER HOUR
+    DESCRIPTION "User profile management"
+}
+
+API /api/settings {
+    REQUIRE AUTHENTICATION
+    RATE_LIMIT 50 PER HOUR
+    DESCRIPTION "User settings"
+}
+
+API /admin {
+    REQUIRE AUTHENTICATION
+    RATE_LIMIT 1000 PER HOUR
+    DESCRIPTION "Admin panel"
+}
+
+// ========== Public Access Rules ==========
+
+// Health and status endpoints
+ALLOW GET /health ROLE guest, user, admin
+ALLOW GET /version ROLE guest, user, admin
+
+// Public content
+ALLOW GET /public/blog ROLE guest, user, admin
+ALLOW GET /public/blog/:slug ROLE guest, user, admin
+ALLOW GET /public/documentation ROLE guest, user, admin
+
+// Public search (read-only)
+ALLOW GET /public/search ROLE guest, user, admin
+
+// Public can only read, never write
+DENY POST /public/* ROLE guest
+DENY PUT /public/* ROLE guest
+DENY PATCH /public/* ROLE guest
+DENY DELETE /public/* ROLE guest
+
+// ========== Authenticated Access Rules ==========
+
+// User profile
+ALLOW GET /api/profile ROLE user, admin
+ALLOW PUT /api/profile ROLE user, admin
+
+// User settings
+ALLOW GET /api/settings ROLE user, admin
+ALLOW POST /api/settings ROLE user, admin
+
+// Admin panel
+ALLOW * /admin ROLE admin
+ALLOW * /admin/* ROLE admin
+
+// ========== Resource Definitions ==========
+
+RESOURCE BlogPost {
+    id: string { required }
+    slug: string { required }
+    title: string { required }
+    content: string { required }
+    author: string
+    publishedAt: date
+    tags: array
+    public: boolean { required }
+}
+
+// ========== Field-Level Public Access ==========
+
+// Public blog posts show all non-sensitive fields
+ALLOW FIELD id, slug, title, content, author, publishedAt, tags ON /public/blog/:slug FOR ROLE guest
+
+// Authenticated users see the same on public endpoints
+ALLOW FIELD id, slug, title, content, author, publishedAt, tags ON /public/blog/:slug FOR ROLE user
+
+// ========== Security Invariants ==========
+
+INVARIANT public_read_only {
+    NOT (request.path.startsWith("/public/")
+         AND request.method != "GET"
+         AND request.user.role == "guest")
+}
+
+INVARIANT rate_limit_enforcement {
+    request.rateLimit.remaining > 0
+}
+
+// ========== Tests ==========
+
+TEST "Public endpoint access" {
+    // Health checks work for everyone
+    REQUEST GET /health AS guest EXPECT ALLOW
+    REQUEST GET /health AS user EXPECT ALLOW
+
+    // Version info is public
+    REQUEST GET /version AS guest EXPECT ALLOW
+
+    // Public blog accessible to everyone
+    REQUEST GET /public/blog AS guest EXPECT ALLOW
+    REQUEST GET /public/blog/my-post AS guest EXPECT ALLOW
+
+    // Public documentation accessible
+    REQUEST GET /public/documentation AS guest EXPECT ALLOW
+
+    // Public search accessible (read-only)
+    REQUEST GET /public/search AS guest EXPECT ALLOW
+
+    // Guests cannot write to public endpoints
+    REQUEST POST /public/blog AS guest EXPECT DENY
+    REQUEST PUT /public/blog/my-post AS guest EXPECT DENY
+    REQUEST DELETE /public/blog/my-post AS guest EXPECT DENY
+
+    // Guests cannot access authenticated endpoints
+    REQUEST GET /api/profile AS guest EXPECT DENY
+    REQUEST GET /api/settings AS guest EXPECT DENY
+    REQUEST GET /admin AS guest EXPECT DENY
+
+    // Authenticated users can access their own data
+    REQUEST GET /api/profile AS user EXPECT ALLOW
+    REQUEST PUT /api/profile AS user EXPECT ALLOW
+
+    // Only admins can access admin panel
+    REQUEST GET /admin AS user EXPECT DENY
+    REQUEST GET /admin AS admin EXPECT ALLOW
+}
+
+TEST "Rate limiting" {
+    // All endpoints have rate limits defined
+    REQUEST GET /health AS guest EXPECT ALLOW
+    REQUEST GET /public/blog AS guest EXPECT ALLOW
+    REQUEST GET /public/search AS guest EXPECT ALLOW
+}

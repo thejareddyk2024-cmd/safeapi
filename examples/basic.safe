@@ -1,0 +1,16 @@
+API /users
+REQUIRE AUTHENTICATION
+ALLOW GET ROLE user, admin
+ALLOW POST ROLE admin
+ALLOW PUT ROLE admin
+ALLOW DELETE ROLE admin
+
+API /posts
+REQUIRE AUTHENTICATION
+ALLOW GET ROLE user, admin, moderator
+ALLOW POST ROLE user, admin, moderator
+ALLOW PUT ROLE admin, moderator
+ALLOW DELETE ROLE admin
+
+API /public
+ALLOW GET ROLE guest, user, admin

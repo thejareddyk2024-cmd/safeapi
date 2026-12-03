@@ -1,0 +1,12 @@
+# Security model
+
+The runtime authenticates opaque bearer sessions against SQLite. Demo passwords are public fixtures, hashed with scrypt; session tokens are random and only their SHA-256 hashes are persisted. Sessions expire after one hour. Request-body roles, user IDs and owner claims never supply the authenticated principal. Documents are loaded before policy evaluation, so ownership is evaluated against server data.
+
+Matching DENY rules override ALLOW rules; no applicable grant denies. Role inheritance includes inherited denials. The generated middleware supplies authorization decisions, while the backend validates payloads and immutable document identity/ownership. List and admin-list responses authorize every document using its detail route. Detail, export, list and update responses all apply generated field projection. Explicit requests for denied fields receive 403. Document write keys must be granted and accepted by the runtime schema.
+
+Administrative compilation, activation, rollback, audit and artifact inspection are policy-protected. The default policy only grants administration to Admin. The runtime does not add an unconditional admin bypass: activation and rollback now validate access to required management routes for the demo Admin account, rejecting candidates that would lock out the dashboard. Keep the management grant when demonstrating policy changes.
+
+Only persisted server-created build IDs are reloadable. The loader verifies JSON, artifact hashes, supported manifest version/target, exports and a missing-context deny check before activation. Separate SHA-256 pins protect against artifact-only tampering; an attacker who can change the database and filesystem is outside this trust boundary. Candidates do not change enforcement until activation. A failed compile/reload leaves the current snapshot active. Restart refuses a missing/corrupted persisted active bundle.
+
+Responses have request IDs; protected requests also have policy IDs. Traces record final HTTP outcome and generated rule/source provenance when available. The audit store does not intentionally save tokens, passwords or document bodies. It does retain requested URL paths; do not put secrets in paths. Database availability is checked before API work. If persistence fails after a response, a generic diagnostic is emitted and the process survives; that response cannot be retracted and its audit record may be lost. Health reports 503 for database loss. These safeguards are not a production certification; see [threat model](THREAT_MODEL.md).
+
